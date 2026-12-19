@@ -1,6 +1,6 @@
 import { getAccessToken, clearAccessToken } from "./token-cache";
 
-const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL}${process.env.API_PREFIX}`;
+const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL}${process.env.NEXT_PUBLIC_API_PREFIX}`;
 
 export class ApiClientError extends Error {
   constructor(
