@@ -1,7 +1,14 @@
-// src/app/(auth)/login/page.tsx
+// src/app/(auth)/login/page.tsx — full updated version
 "use client";
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+
 import {
   Card,
   CardHeader,
@@ -13,26 +20,30 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { loginSchema } from "@/lib/validations/auth.schema";
-import { toast } from "sonner";
+import { FieldError } from "@/components/shared/field-error";
+
+import {
+  loginSchema,
+  type LoginFormValues,
+} from "@/lib/validations/auth.schema";
+import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ email: "", password: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get("redirect");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setErrors({});
-    const result = loginSchema.safeParse(form);
-    if (!result.success) {
-      const fe: Record<string, string> = {};
-      for (const [k, v] of Object.entries(result.error.flatten().fieldErrors))
-        if (v?.[0]) fe[k] = v[0];
-      setErrors(fe);
-      return;
-    }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  async function onSubmit(values: LoginFormValues) {
     setLoading(true);
     try {
       const res = await fetch(
@@ -41,7 +52,7 @@ export default function LoginPage() {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(result.data),
+          body: JSON.stringify(values),
         },
       );
       const data = await res.json();
@@ -49,7 +60,12 @@ export default function LoginPage() {
         toast.error(data.message);
         return;
       }
-      router.replace(`/${data.data.user.role}`);
+
+      await authClient.getSession({ query: { disableCookieCache: true } });
+      authClient.$store.notify("$sessionSignal");
+
+      toast.success(`Welcome back, ${data.data.user.name}`);
+      router.push(redirectTo && redirectTo.startsWith("/") ? redirectTo : "/");
     } finally {
       setLoading(false);
     }
@@ -59,40 +75,37 @@ export default function LoginPage() {
     <div className="flex min-h-svh items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Welcome back</CardTitle>
+          <CardTitle className="font-heading">Welcome back</CardTitle>
           <CardDescription>Sign in to your KrishiHaat account</CardDescription>
         </CardHeader>
-        <form onSubmit={handleSubmit}>
+
+        <form onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-              {errors.email && (
-                <p className="text-sm text-destructive">{errors.email}</p>
-              )}
+              <Input id="email" type="email" {...register("email")} />
+              <FieldError message={errors.email?.message} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password}</p>
-              )}
+              <Input id="password" type="password" {...register("password")} />
+              <FieldError message={errors.password?.message} />
             </div>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex-col gap-4">
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Sign in
             </Button>
+            <p className="text-center text-sm text-muted-foreground">
+              Don&apos;t have an account?{" "}
+              <Link
+                href="/register"
+                className="font-medium text-primary hover:underline"
+              >
+                Register
+              </Link>
+            </p>
           </CardFooter>
         </form>
       </Card>

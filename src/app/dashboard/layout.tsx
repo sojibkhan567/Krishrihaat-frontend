@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // src/app/dashboard/layout.tsx
 "use client";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,17 +24,22 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
-  const sessionRole = (session?.user as { role?: AppRole } | undefined)?.role;
+  const sessionRole = (session?.user as any)?.role as AppRole | undefined;
 
-  const segment = pathname.split("/")[2];
+  const segment = pathname.split("/")[2]; // "user" | "operator" | "admin" | "profile"
   const isProfileRoute = segment === "profile";
 
   useEffect(() => {
     if (isPending) return;
+
+    // Not logged in at all → send to login, remembering where they were headed
     if (!session?.user) {
-      router.replace("/login");
+      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
+
+    // Logged in, but viewing a dashboard segment that doesn't belong to their role
+    // → bounce to their own dashboard home (never to a page they're not allowed on)
     if (
       !isProfileRoute &&
       sessionRole &&
@@ -42,7 +48,15 @@ export default function DashboardLayout({
     ) {
       router.replace(roleBasePath[sessionRole]);
     }
-  }, [isPending, session, sessionRole, segment, isProfileRoute, router]);
+  }, [
+    isPending,
+    session,
+    sessionRole,
+    segment,
+    isProfileRoute,
+    pathname,
+    router,
+  ]);
 
   if (isPending || !session?.user || !sessionRole) {
     return (

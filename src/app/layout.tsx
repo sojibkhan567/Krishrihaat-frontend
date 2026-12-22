@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
+import { SiteHeader } from "@/components/layout/site-header";
 
 const fontHeading = Plus_Jakarta_Sans({
   subsets: ["latin"],

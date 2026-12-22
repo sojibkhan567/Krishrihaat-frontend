@@ -32,6 +32,7 @@ import { registerSchema } from "@/lib/validations/auth.schema";
 import { passwordRules } from "@/lib/demo-data";
 import { bdDistricts } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
+import { authClient } from "@/lib/auth-client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -94,6 +95,10 @@ export default function RegisterPage() {
         toast.error(data.message);
         return;
       }
+
+      await authClient.getSession({ query: { disableCookieCache: true } });
+      authClient.$store.notify("$sessionSignal");
+
       toast.success(
         role === "operator"
           ? "Account created — pending admin verification"
