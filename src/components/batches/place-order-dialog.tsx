@@ -1,12 +1,12 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // src/components/batches/place-order-dialog.tsx
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2, ShoppingBasket, Minus, Plus } from "lucide-react";
+import { Loader2, ShoppingBasket } from "lucide-react";
 
 import {
   Dialog,
@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -37,7 +36,9 @@ import {
 import { createOrder } from "@/lib/api/orders";
 import { ApiClientError } from "@/lib/api-client";
 import { bdDistricts } from "@/lib/demo-data";
-import { getCategoryStyle } from "@/lib/category-colors";
+import { getQuantityPresets } from "@/lib/qty-presets";
+import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 import type { Batch } from "@/types/batch";
 
 interface PlaceOrderDialogProps {
@@ -51,9 +52,9 @@ export function PlaceOrderDialog({
   open,
   onOpenChange,
 }: PlaceOrderDialogProps) {
-  const router = useRouter();
+  const { data: session } = authClient.useSession();
+  const user = session?.user as any;
   const [loading, setLoading] = useState(false);
-  const style = getCategoryStyle(batch.category);
 
   const schema = createOrderSchema(batch.minOrderKg, batch.availableKg);
   const {
@@ -77,6 +78,7 @@ export function PlaceOrderDialog({
   const kg = watch("kg") || 0;
   const subtotal = kg * batch.pricePerKg;
   const total = subtotal + batch.deliveryCharge;
+  const presets = getQuantityPresets(batch.minOrderKg, batch.availableKg);
 
   useEffect(() => {
     if (open)
@@ -87,21 +89,12 @@ export function PlaceOrderDialog({
       });
   }, [open, batch.minOrderKg, reset]);
 
-  function adjustKg(delta: number) {
-    const next = Math.min(
-      batch.availableKg,
-      Math.max(batch.minOrderKg, kg + delta),
-    );
-    setValue("kg", next, { shouldValidate: true });
-  }
-
   async function onSubmit(values: OrderFormValues) {
     setLoading(true);
     try {
-      await createOrder({ batchId: batch._id, ...values });
-      toast.success("Order placed — track it from your dashboard");
-      onOpenChange(false);
-      router.push("/dashboard/user/orders");
+      const res = await createOrder({ batchId: batch._id, ...values });
+      // Redirect straight to Stripe's hosted Checkout page — payment happens there.
+      window.location.href = res.checkoutUrl;
     } catch (err) {
       if (err instanceof ApiClientError && err.errors) {
         for (const [key, val] of Object.entries(err.errors)) {
@@ -113,123 +106,118 @@ export function PlaceOrderDialog({
           err instanceof ApiClientError ? err.message : "Could not place order",
         );
       }
-    } finally {
       setLoading(false);
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto p-0 sm:max-w-md">
-        <DialogHeader className="space-y-3 rounded-t-lg bg-primary/5 px-6 pb-5 pt-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <ShoppingBasket className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="font-heading text-lg">
-                Place Pre-Order
-              </DialogTitle>
-              <DialogDescription className="mt-0.5 line-clamp-1">
-                {batch.title}
-              </DialogDescription>
-            </div>
-          </div>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-heading text-xl">
+            Pre-order this batch
+          </DialogTitle>
+          <DialogDescription>{batch.title}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 px-6 py-6">
-          <div className="space-y-2">
-            <Label htmlFor="kg">Quantity (kg)</Label>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-10 w-10 shrink-0 rounded-full"
-                onClick={() => adjustKg(-1)}
-              >
-                <Minus className="h-4 w-4" />
-              </Button>
-              <Input
-                id="kg"
-                type="number"
-                min={batch.minOrderKg}
-                max={batch.availableKg}
-                className="text-center"
-                {...register("kg")}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-10 w-10 shrink-0 rounded-full"
-                onClick={() => adjustKg(1)}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input value={user?.name ?? ""} disabled />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Min {batch.minOrderKg}kg · {batch.availableKg}kg available
-            </p>
-            <FieldError message={errors.kg?.message} />
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input value={user?.email ?? ""} disabled />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Phone</Label>
+              <Input value={user?.phone ?? "—"} disabled />
+            </div>
+            <div className="space-y-2">
+              <Label>Delivery district</Label>
+              <Controller
+                control={control}
+                name="deliveryDistrict"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Choose a district" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {bdDistricts.map((d) => (
+                        <SelectItem key={d} value={d}>
+                          {d}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <FieldError message={errors.deliveryDistrict?.message} />
+            </div>
           </div>
 
           <div className="space-y-2">
-            <Label>Delivery district</Label>
-            <Controller
-              control={control}
-              name="deliveryDistrict"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Choose a district" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {bdDistricts.map((d) => (
-                      <SelectItem key={d} value={d}>
-                        {d}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            <FieldError message={errors.deliveryDistrict?.message} />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="deliveryAddress">Delivery address</Label>
-            <Textarea
-              id="deliveryAddress"
-              rows={3}
+            <Label>Delivery address</Label>
+            <Input
               placeholder="House, road, area…"
               {...register("deliveryAddress")}
             />
             <FieldError message={errors.deliveryAddress?.message} />
           </div>
 
-          <Separator />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Quantity (kg)</Label>
+              <Input
+                type="number"
+                min={batch.minOrderKg}
+                max={batch.availableKg}
+                {...register("kg")}
+              />
+              <p className="text-xs text-muted-foreground">
+                Minimum {batch.minOrderKg}kg, {batch.availableKg}kg left
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {presets.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setValue("kg", p, { shouldValidate: true })}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                      kg === p
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:border-primary/40",
+                    )}
+                  >
+                    {p} kg
+                  </button>
+                ))}
+              </div>
+              <FieldError message={errors.kg?.message} />
+            </div>
 
-          <div
-            className={`space-y-1.5 rounded-lg p-4 text-sm ${style.badge
-              .split(" ")
-              .filter((c) => c.startsWith("bg-") || c.startsWith("dark:bg-"))
-              .join(" ")}`}
-          >
-            <div className="flex justify-between">
-              <span>
-                {kg || 0}kg × ৳{batch.pricePerKg}/kg
-              </span>
-              <span>৳{subtotal.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Delivery charge</span>
-              <span>৳{batch.deliveryCharge.toLocaleString()}</span>
-            </div>
-            <Separator className="my-1.5 bg-current/10" />
-            <div className="flex justify-between font-heading text-base font-bold">
-              <span>Total</span>
-              <span>৳{total.toLocaleString()}</span>
+            <div className="space-y-1.5 self-start rounded-lg bg-muted/50 p-3 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <span>
+                  {kg || 0} kg × ৳{batch.pricePerKg}
+                </span>
+                <span>৳{subtotal.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Delivery</span>
+                <span>৳{batch.deliveryCharge.toLocaleString()}</span>
+              </div>
+              <Separator className="my-1" />
+              <div className="flex justify-between font-heading font-bold">
+                <span>Total</span>
+                <span>৳{total.toLocaleString()}</span>
+              </div>
             </div>
           </div>
 
@@ -241,9 +229,17 @@ export function PlaceOrderDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Confirm Order
+            <Button
+              type="submit"
+              disabled={loading}
+              className="bg-[#635bff] text-white hover:bg-[#5147e6]"
+            >
+              {loading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <ShoppingBasket className="mr-2 h-4 w-4" />
+              )}
+              Pay with Stripe
             </Button>
           </DialogFooter>
         </form>

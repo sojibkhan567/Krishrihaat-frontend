@@ -36,4 +36,5 @@ export const markDelivered = (id: string) =>
   api.patch<{ batch: Batch }>(`/batches/${id}/deliver`);
 export const cancelBatch = (id: string) =>
   api.patch<{ batch: Batch }>(`/batches/${id}/cancel`);
-//export const getBatchOrders = (id: string) => api.get<{ summary: any; items: any[] }>(`/batches/${id}/orders`);
+export const getBatchOrders = (id: string) =>
+  api.get<{ summary: any; items: any[] }>(`/batches/${id}/orders`);

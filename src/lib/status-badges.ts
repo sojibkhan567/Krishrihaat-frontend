@@ -1,6 +1,5 @@
-// src/lib/status-badges.ts
 export const orderStatusColors: Record<string, string> = {
-  pending_payment:
+  pending:
     "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
   confirmed:
     "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900",
@@ -13,6 +12,7 @@ export const orderStatusColors: Record<string, string> = {
   failed:
     "bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-900",
 };
+// paymentStatusColors, batchStatusColors, paymentResultColors unchanged
 
 export const paymentStatusColors: Record<string, string> = {
   unpaid:

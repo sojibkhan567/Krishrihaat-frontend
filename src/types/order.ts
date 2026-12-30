@@ -1,6 +1,6 @@
 // src/types/order.ts
 export type OrderStatus =
-  | "pending_payment"
+  | "pending"
   | "confirmed"
   | "dispatched"
   | "delivered"
@@ -10,14 +10,10 @@ export type PaymentStatus = "unpaid" | "paid" | "refund_pending";
 
 export interface Order {
   _id: string;
-  buyerId: string;
-  buyerName: string;
-  buyerPhone?: string;
   batchId: string;
   batchTitle: string;
   batchImage: string;
-  operatorId: string;
-  cropId: string;
+  farmName: string;
   cropName: string;
   kg: number;
   pricePerKg: number;
@@ -30,4 +26,14 @@ export interface Order {
   paymentStatus: PaymentStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OrderStatusCounts {
+  all: number;
+  pending: number;
+  confirmed: number;
+  dispatched: number;
+  delivered: number;
+  cancelled: number;
+  failed: number;
 }

@@ -1,273 +1,208 @@
-// src/app/dashboard/operator/my-batches/page.tsx
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Plus, Search, Sprout, Loader2 } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { BatchActions } from "@/components/batches/batch-actions";
+import { OrdersDialog } from "@/components/batches/orders-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
-import {
   Table,
-  TableHeader,
   TableBody,
-  TableRow,
-  TableHead,
   TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMyBatches } from "@/hooks/use-my-batches";
+import type { Batch, BatchStatus } from "@/types/batch";
 
-import { StatusBadge } from "@/components/shared/status-badge";
-import { EmptyState } from "@/components/shared/empty-state";
-import { EditBatchDialog } from "@/components/operator/edit-batch-dialog";
-import { BatchRowActions } from "@/components/operator/batch-row-actions";
-import { batchStatusColors } from "@/lib/status-badges";
+type Filter = "all" | BatchStatus;
 
-import { listBatches } from "@/lib/api/batches";
-import { ApiClientError } from "@/lib/api-client";
-import type { Batch } from "@/types/batch";
-
-const statusOptions = [
-  { value: "all", label: "All statuses" },
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
   { value: "open", label: "Open" },
   { value: "dispatched", label: "Dispatched" },
   { value: "delivered", label: "Delivered" },
   { value: "cancelled", label: "Cancelled" },
 ];
 
+const STATUS_STYLES: Record<BatchStatus, string> = {
+  open: "bg-[#eef1e4] text-[#2f5d2b]",
+  dispatched: "bg-amber-50 text-amber-700",
+  delivered: "bg-teal-50 text-teal-700",
+  cancelled: "bg-red-50 text-[#b3261e]",
+};
+
+// harvestDate arrives as an ISO string. UTC keeps the calendar day from shifting.
+const formatDate = (value: string | Date) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+
 export default function MyBatchesPage() {
-  const [batches, setBatches] = useState<Batch[]>([]);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
+  const { batches, loading, error, reload } = useMyBatches();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [ordersFor, setOrdersFor] = useState<Batch | null>(null);
 
-  const isFirstLoad = useRef(true);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const fetchBatches = useCallback(async () => {
-    if (isFirstLoad.current) setLoading(true);
-    else setRefreshing(true);
-
-    try {
-      const result = await listBatches({
-        mine: true,
-        limit: 100,
-        status: status === "all" ? undefined : status,
-      });
-      const searchTerm = search.trim().toLowerCase();
-      setBatches(
-        searchTerm
-          ? result.items.filter(
-              (batch) =>
-                batch.title.toLowerCase().includes(searchTerm) ||
-                batch.cropName.toLowerCase().includes(searchTerm),
-            )
-          : result.items,
-      );
-    } catch (err) {
-      console.error(err instanceof ApiClientError ? err.message : err);
-    } finally {
-      isFirstLoad.current = false;
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [search, status]);
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchBatches(), 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [fetchBatches]);
-
-  const hasFilters = search.trim().length > 0 || status !== "all";
+  const visible =
+    filter === "all" ? batches : batches.filter((b) => b.status === filter);
+  const count = (f: Filter) =>
+    f === "all" ? batches.length : batches.filter((b) => b.status === f).length;
 
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <div>
-              <h1 className="font-heading text-2xl font-bold tracking-tight">
-                My Batches
-              </h1>
-              <p className="text-muted-foreground">
-                Manage your harvest batches and track their status
-              </p>
-            </div>
-            {refreshing && (
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            )}
-          </div>
-          <Button asChild>
-            <Link href="/dashboard/operator/add-batch">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Batch
-            </Link>
+    <>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl font-bold">My batches</h1>
+          <p className="text-xs text-muted-foreground">
+            Edit open batches, move them forward, or cancel a failed harvest.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+            <TabsList className="h-auto flex-wrap rounded-full border bg-white p-0.5">
+              {FILTERS.map((f) => (
+                <TabsTrigger
+                  key={f.value}
+                  value={f.value}
+                  className="rounded-full px-3 py-1 text-xs data-[state=active]:bg-[#2f5d2b] data-[state=active]:text-white data-active:bg-[#2f5d2b] data-active:text-white"
+                >
+                  {f.label}
+                  <span className="ml-1 text-[10px] opacity-70">
+                    {count(f.value)}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          <Button
+            asChild
+            className="rounded-full bg-[#e3a712] text-xs font-semibold text-[#1f2a1c] hover:bg-[#cf970d]"
+          >
+            <Link href="/dashboard/operator/add-batch">Add a batch</Link>
           </Button>
         </div>
+      </header>
 
-        {/* Toolbar */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1 sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by title or crop…"
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-full sm:w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statusOptions.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
+      {error && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#b3261e]">
+          {error}
+          <Button variant="outline" size="sm" onClick={() => void reload()}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border bg-white">
+        <Table>
+          <TableHeader className="bg-[#f5f7ee]">
+            <TableRow>
+              {[
+                "Batch",
+                "Harvest",
+                "Sold / total",
+                "Price",
+                "Status",
+                "Actions",
+              ].map((h) => (
+                <TableHead
+                  key={h}
+                  className="px-3 text-xs text-muted-foreground"
+                >
+                  {h}
+                </TableHead>
               ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Table */}
-        <div className="overflow-hidden rounded-xl border">
-          {loading ? (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-primary/5 hover:bg-primary/5">
-                  <TableHead>Batch</TableHead>
-                  <TableHead>Harvest Date</TableHead>
-                  <TableHead>Sold / Total</TableHead>
-                  <TableHead>Price/kg</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              [1, 2, 3, 4].map((i) => (
+                <TableRow key={i}>
+                  <TableCell colSpan={6}>
+                    <Skeleton className="h-10 w-full" />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <TableRow key={i}>
-                    {Array.from({ length: 6 }).map((_, j) => (
-                      <TableCell key={j}>
-                        <Skeleton className="h-10 w-full" />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : batches.length === 0 ? (
-            <EmptyState
-              icon={Sprout}
-              title={
-                hasFilters ? "No batches match your filters" : "No batches yet"
-              }
-              description={
-                hasFilters
-                  ? "Try a different search term or status, or clear your filters."
-                  : "Add your first harvest batch so buyers can start pre-ordering."
-              }
-              actionLabel={hasFilters ? "Clear filters" : "Add Batch"}
-              onAction={
-                hasFilters
-                  ? () => {
-                      setSearch("");
-                      setStatus("all");
-                    }
-                  : undefined
-              }
-            />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-primary/5 hover:bg-primary/5">
-                  <TableHead>Batch</TableHead>
-                  <TableHead>Harvest Date</TableHead>
-                  <TableHead>Sold / Total</TableHead>
-                  <TableHead>Price/kg</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {batches.map((b) => (
-                  <TableRow key={b._id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-                          <Image
-                            src={b.image}
-                            alt={b.title}
-                            fill
-                            className="object-cover"
-                            sizes="44px"
-                            unoptimized
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium leading-tight">
-                            {b.title}
-                          </p>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <span>{b.cropName}</span>
-                            <Badge
-                              variant="secondary"
-                              className="h-4 px-1.5 text-[10px] font-normal"
-                            >
-                              {b.category}
-                            </Badge>
-                          </div>
-                        </div>
+              ))
+            ) : visible.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={6}
+                  className="py-10 text-center text-sm text-muted-foreground"
+                >
+                  {error ? "Nothing to show." : "No batches here yet."}
+                </TableCell>
+              </TableRow>
+            ) : (
+              visible.map((b) => (
+                <TableRow key={String(b._id)}>
+                  <TableCell className="px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      {/* plain img: avoids next.config remotePatterns setup */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={b.image}
+                        alt=""
+                        className="h-[30px] w-[43px] shrink-0 rounded-lg object-cover"
+                      />
+                      <div className="max-w-[170px] whitespace-normal">
+                        <p className="text-xs font-semibold leading-snug">
+                          {b.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {b.cropName}
+                        </p>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(b.harvestDate).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>
-                      {b.totalKg - b.availableKg} / {b.totalKg} kg
-                    </TableCell>
-                    <TableCell>৳{b.pricePerKg}</TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        status={b.status}
-                        colorMap={batchStatusColors}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <BatchRowActions
-                        batch={b}
-                        onEdit={() => setEditingBatch(b)}
-                        onChanged={fetchBatches}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </div>
-
-        <EditBatchDialog
-          batch={editingBatch}
-          onOpenChange={() => setEditingBatch(null)}
-          onSuccess={fetchBatches}
-        />
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-3 text-xs">
+                    {formatDate(b.harvestDate)}
+                  </TableCell>
+                  <TableCell className="px-3 text-xs">
+                    <b>{b.totalKg - b.availableKg}</b>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      / {b.totalKg} kg
+                    </span>
+                    {b.availableKg <= 0 && (
+                      <Badge className="mt-1 block w-fit rounded-full bg-[#1f2a1c] text-[10px] text-[#f2b51d]">
+                        Sold out
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-3 text-xs">
+                    ৳{b.pricePerKg}
+                  </TableCell>
+                  <TableCell className="px-3">
+                    <Badge
+                      variant="secondary"
+                      className={`rounded-full text-[10px] capitalize ${STATUS_STYLES[b.status]}`}
+                    >
+                      {b.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="px-3 py-2">
+                    <BatchActions
+                      batch={b}
+                      onViewOrders={setOrdersFor}
+                      onChanged={reload}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
       </div>
-    </TooltipProvider>
+
+      <OrdersDialog batch={ordersFor} onClose={() => setOrdersFor(null)} />
+    </>
   );
 }

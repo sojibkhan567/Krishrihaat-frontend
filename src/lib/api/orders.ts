@@ -1,15 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+// src/lib/api/orders.ts
 import { api } from "@/lib/api-client";
 import type { Order } from "@/types/order";
-
-export const listMyOrders = (status?: string) =>
-  api.get<{ items: Order[]; pagination: any }>(
-    `/orders/me${status ? `?status=${status}` : ""}`,
-  );
 
 export const createOrder = (payload: {
   batchId: string;
   kg: number;
   deliveryDistrict: string;
   deliveryAddress: string;
-}) => api.post<{ order: Order }>("/orders", payload);
+}) => api.post<{ order: Order; checkoutUrl: string }>("/orders", payload);
