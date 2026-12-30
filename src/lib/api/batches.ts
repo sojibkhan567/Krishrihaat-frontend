@@ -7,6 +7,9 @@ export interface BatchListParams {
   mine?: boolean;
   status?: string;
   category?: string;
+  district?: string;
+  search?: string;
+  sort?: string;
   page?: number;
   limit?: number;
 }
@@ -16,6 +19,9 @@ function toQS(p: BatchListParams) {
   if (p.mine) qs.set("mine", "true");
   if (p.status) qs.set("status", p.status);
   if (p.category) qs.set("category", p.category);
+  if (p.district) qs.set("district", p.district);
+  if (p.search) qs.set("search", p.search);
+  if (p.sort) qs.set("sort", p.sort);
   if (p.page) qs.set("page", String(p.page));
   if (p.limit) qs.set("limit", String(p.limit));
   return qs.toString();
