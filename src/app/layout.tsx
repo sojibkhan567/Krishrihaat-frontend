@@ -1,26 +1,24 @@
+// src/app/layout.tsx
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Inter } from "next/font/google";
-import { ThemeProvider } from "@/components/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
+import { Fraunces, Hind_Siliguri } from "next/font/google";
+import { ThemeProvider } from "next-themes";
+import { Toaster } from "sonner";
 import "./globals.css";
-import { SiteHeader } from "@/components/layout/site-header";
 
-const fontHeading = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-heading",
-  display: "swap",
+const body = Hind_Siliguri({
+  subsets: ["latin", "bengali"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
 });
 
-const fontBody = Inter({
+const display = Fraunces({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-body",
-  display: "swap",
+  variable: "--font-display",
 });
 
 export const metadata: Metadata = {
-  title: "KrishiHaat — Farm to Home Harvest Pre-Orders",
+  title: "KrishiHaat",
+  description: "Pre-order fresh harvests straight from the farm",
 };
 
 export default function RootLayout({
@@ -31,18 +29,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      className={`${body.variable} ${display.variable}`}
       suppressHydrationWarning
-      className={`${fontHeading.variable} ${fontBody.variable}`}
     >
-      <body>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="light"
-          enableSystem
-          disableTransitionOnChange
-        >
+      <body className="min-h-screen antialiased">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
-          <Toaster richColors position="top-center" />
+          <Toaster richColors />
         </ThemeProvider>
       </body>
     </html>

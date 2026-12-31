@@ -1,11 +1,12 @@
 // src/lib/api/server/public-data.ts
 import type { Batch } from "@/types/batch";
 import type { Crop } from "@/types/crop";
+import { cache } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const API_PREFIX = process.env.NEXT_PUBLIC_API_PREFIX ?? "/api/v1";
 
-function toQS(params: Record<string, string | number | undefined>) {
+function toQS(params: object) {
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "") qs.set(key, String(value));
@@ -51,11 +52,18 @@ export async function fetchPublicCrops(
   return json.data as { items: Crop[]; pagination: Pagination };
 }
 
-export async function fetchPublicBatchById(id: string) {
-  const res = await fetch(`${API_URL}${API_PREFIX}/batches/${id}`, {
-    cache: "no-store", // availableKg/status change on every payment or status transition
-  });
+export const fetchPublicBatchById = cache(async (id: string) => {
+  const res = await fetch(
+    `${API_URL}${API_PREFIX}/batches/${encodeURIComponent(id)}`,
+    {
+      cache: "no-store", // availableKg/status change on every payment or status transition
+    },
+  );
+  if (res.status === 404 || res.status === 400) return null;
+
   const json = await res.json();
-  if (!res.ok || !json.success) return null;
+  if (!res.ok || !json.success) {
+    throw new Error(json.message ?? "Could not load batch");
+  }
   return json.data.batch as Batch;
-}
+});

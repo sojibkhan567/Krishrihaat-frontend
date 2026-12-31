@@ -71,6 +71,7 @@ const makeSchema = (originalDate: string, soldKg: number) =>
     });
 
 type BatchFormValues = z.infer<ReturnType<typeof makeSchema>>;
+type BatchFormInput = z.input<ReturnType<typeof makeSchema>>;
 
 export default function EditBatchPage() {
   const { id } = useParams<{ id: string }>();
@@ -167,7 +168,7 @@ function EditBatchForm({
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<BatchFormValues>({
+  } = useForm<BatchFormInput, any, BatchFormValues>({
     resolver: zodResolver(makeSchema(initial.harvestDate, soldKg)),
     defaultValues: initial,
   });

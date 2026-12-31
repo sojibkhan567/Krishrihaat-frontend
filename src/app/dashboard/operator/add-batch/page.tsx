@@ -50,9 +50,9 @@ const batchFormSchema = z
         (d) => new Date(d).getTime() > Date.now(),
         "Harvest date must be in the future",
       ),
-    totalKg: z.coerce.number().positive("Total kg must be positive"),
-    pricePerKg: z.coerce.number().positive("Price per kg must be positive"),
-    minOrderKg: z.coerce.number().positive("Minimum order must be positive"),
+    totalKg: z.coerce.number(),
+    pricePerKg: z.coerce.number(),
+    minOrderKg: z.coerce.number(),
     deliveryCharge: z.coerce
       .number()
       .min(0, "Delivery charge can't be negative"),
@@ -62,7 +62,8 @@ const batchFormSchema = z
     path: ["minOrderKg"],
   });
 
-type BatchFormValues = z.infer<typeof batchFormSchema>;
+type BatchFormInput = z.input<typeof batchFormSchema>;
+type BatchFormValues = z.output<typeof batchFormSchema>;
 
 export default function AddBatchPage() {
   const router = useRouter();
@@ -82,7 +83,7 @@ export default function AddBatchPage() {
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<BatchFormValues>({
+  } = useForm<BatchFormInput, any, BatchFormValues>({
     resolver: zodResolver(batchFormSchema),
     defaultValues: {
       cropId: "",

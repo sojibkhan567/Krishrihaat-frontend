@@ -1,6 +1,5 @@
 // src/app/page.tsx
 import Link from "next/link";
-import { SiteHeader } from "@/components/layout/site-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -74,8 +73,6 @@ const whyKrishiHaat = [
 export default function HomePage() {
   return (
     <div className="min-h-svh bg-background">
-      <SiteHeader />
-
       {/* Hero */}
       <section className="relative overflow-hidden border-b">
         <div className="absolute inset-0 -z-10 bg-linear-to-b from-primary/5 to-transparent" />
@@ -208,23 +205,6 @@ export default function HomePage() {
           </Button>
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="border-t">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary">
-                <Sprout className="h-4 w-4 text-primary-foreground" />
-              </span>
-              <span className="font-heading font-semibold">KrishiHaat</span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              © 2026 KrishiHaat. Farm-to-home harvest pre-orders.
-            </p>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

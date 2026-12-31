@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { toast } from "sonner";
 import { Loader2, ShoppingBasket } from "lucide-react";
 
@@ -66,7 +67,7 @@ export function PlaceOrderDialog({
     reset,
     setError,
     formState: { errors },
-  } = useForm<OrderFormValues>({
+  } = useForm<z.input<typeof schema>, any, OrderFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       kg: batch.minOrderKg,
@@ -75,7 +76,7 @@ export function PlaceOrderDialog({
     },
   });
 
-  const kg = watch("kg") || 0;
+  const kg = Number(watch("kg")) || 0;
   const subtotal = kg * batch.pricePerKg;
   const total = subtotal + batch.deliveryCharge;
   const presets = getQuantityPresets(batch.minOrderKg, batch.availableKg);
@@ -92,9 +93,15 @@ export function PlaceOrderDialog({
   async function onSubmit(values: OrderFormValues) {
     setLoading(true);
     try {
-      const res = await createOrder({ batchId: batch._id, ...values });
-      // Redirect straight to Stripe's hosted Checkout page — payment happens there.
-      window.location.href = res.checkoutUrl;
+      const res = await createOrder({
+        batchId: batch._id,
+        phone: user?.phone ?? "",
+        district: values.deliveryDistrict,
+        address: values.deliveryAddress,
+        quantityKg: values.kg,
+      });
+      toast.success("Order placed successfully");
+      onOpenChange(false);
     } catch (err) {
       if (err instanceof ApiClientError && err.errors) {
         for (const [key, val] of Object.entries(err.errors)) {
