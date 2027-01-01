@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // src/components/batches/order-action.tsx
 "use client";
 
@@ -15,18 +14,18 @@ export function OrderAction({ batch }: { batch: Batch }) {
   const { data: session, isPending } = authClient.useSession();
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const user = session?.user as any;
   const role = user?.role as "buyer" | "operator" | "admin" | undefined;
   const isSoldOut = batch.availableKg <= 0;
   const isClosed = batch.status !== "open";
 
-  if (isPending) {
+  if (isPending)
     return (
       <Button className="w-full" size="lg" disabled>
         Loading…
       </Button>
     );
-  }
 
   if (!user) {
     return (
@@ -60,21 +59,18 @@ export function OrderAction({ batch }: { batch: Batch }) {
     );
   }
 
-  if (isClosed) {
+  if (isClosed)
     return (
       <Button className="w-full" size="lg" disabled>
         Batch {batch.status === "cancelled" ? "Cancelled" : "Closed"}
       </Button>
     );
-  }
-
-  if (isSoldOut) {
+  if (isSoldOut)
     return (
       <Button className="w-full" size="lg" disabled>
         Sold Out
       </Button>
     );
-  }
 
   return (
     <>

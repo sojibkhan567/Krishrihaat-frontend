@@ -22,6 +22,7 @@ export interface Order {
   deliveryDistrict: string;
   deliveryAddress: string;
   harvestDate: string;
+  tranId: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   createdAt: string;
@@ -36,23 +37,4 @@ export interface OrderStatusCounts {
   delivered: number;
   cancelled: number;
   failed: number;
-}
-
-// export interface Order {
-//   _id: string;
-//   batchId: string;
-//   quantityKg: number;
-//   pricePerKg: number;
-//   deliveryCharge: number;
-//   totalAmount: number;
-//   status: "pending";
-//   paymentStatus: "unpaid";
-// }
-
-export interface CreateOrderPayload {
-  batchId: string;
-  phone: string;
-  district: string;
-  address: string;
-  quantityKg: number;
 }

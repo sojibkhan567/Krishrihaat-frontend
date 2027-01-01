@@ -1,9 +1,6 @@
 // src/components/batches/batch-details.tsx
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
@@ -13,11 +10,10 @@ import {
   Truck,
 } from "lucide-react";
 
-import { OrderForm } from "@/components/batches/order-form";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
 import type { Batch } from "@/types/batch";
+import { OrderAction } from "./order-action";
+import Link from "next/link";
 
 const formatDate = (value: string | Date) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -27,29 +23,7 @@ const formatDate = (value: string | Date) =>
     timeZone: "UTC",
   }).format(new Date(value));
 
-/** Why this batch can't be ordered, or null if it can. */
-function unavailableReason(batch: Batch): string | null {
-  if (batch.status !== "open") return `This batch is ${batch.status}.`;
-  // "today" is the date in Bangladesh; harvest day itself still counts
-  const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
-  if (new Date(batch.harvestDate).toISOString().slice(0, 10) < today) {
-    return "The harvest date has passed.";
-  }
-  if (batch.availableKg <= 0) return "Sold out.";
-  if (batch.availableKg < batch.minOrderKg) {
-    return "The remaining quantity is below the minimum order.";
-  }
-  return null;
-}
-
 export function BatchDetails({ batch }: { batch: Batch }) {
-  const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
-  const user = session?.user as
-    | { name: string; email: string; role?: string }
-    | undefined;
-  const [open, setOpen] = useState(false);
-
   const booked = Math.min(
     100,
     Math.max(0, ((batch.totalKg - batch.availableKg) / batch.totalKg) * 100),
@@ -69,20 +43,6 @@ export function BatchDetails({ batch }: { batch: Batch }) {
       value: `৳${batch.deliveryCharge}`,
     },
   ];
-
-  const reason = unavailableReason(batch);
-  const notBuyer = !!user && user.role !== "buyer";
-  const note = reason ?? (notBuyer ? "Only buyers can place orders." : null);
-
-  function preOrder() {
-    if (!user) {
-      router.push(
-        `/login?redirect=${encodeURIComponent(`/batches/${batch._id}`)}`,
-      );
-      return;
-    }
-    setOpen(true);
-  }
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
@@ -173,32 +133,9 @@ export function BatchDetails({ batch }: { batch: Batch }) {
               </div>
             ))}
           </dl>
-
-          <Button
-            size="lg"
-            disabled={isPending || !!note}
-            onClick={preOrder}
-            className="h-14 w-full rounded-full text-lg shadow-xl shadow-primary/30"
-          >
-            Pre-order Now
-          </Button>
-          {note && (
-            <p className="text-center font-medium text-amber-700 dark:text-amber-300">
-              {note}
-            </p>
-          )}
+          <OrderAction batch={batch} />
         </aside>
       </div>
-
-      {user && !notBuyer && (
-        <OrderForm
-          open={open}
-          onOpenChange={setOpen}
-          batch={batch}
-          buyer={{ name: user.name, email: user.email }}
-          onDone={async () => router.refresh()} // reloads the stock from the server
-        />
-      )}
     </main>
   );
 }
