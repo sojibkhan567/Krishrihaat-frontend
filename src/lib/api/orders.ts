@@ -28,8 +28,6 @@ export const getOrderStatusCounts = () =>
 export const getOrder = (id: string) =>
   api.get<{ order: Order }>(`/orders/${id}`);
 
-// Creates the order AND the Stripe Checkout session in one request; returns
-// checkoutUrl to redirect the browser to.
 export const createOrder = (payload: {
   batchId: string;
   kg: number;

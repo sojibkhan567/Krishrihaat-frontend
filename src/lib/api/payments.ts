@@ -2,14 +2,16 @@
 import { api } from "@/lib/api-client";
 import type { Order } from "@/types/order";
 
+export type PaymentResultStatus = "VALID" | "FAILED" | "CANCELLED";
+
 interface VerifySessionResponse {
   order: Order;
   payment: {
     stripeSessionId: string;
     amount: number;
-    status: "VALID" | "FAILED" | "CANCELLED";
+    status: PaymentResultStatus;
   } | null;
-  resultStatus: "success" | "cancelled" | "pending";
+  resultStatus: "success" | "failed";
 }
 
 export const verifyPaymentSession = (sessionId: string) =>
